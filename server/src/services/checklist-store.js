@@ -1,4 +1,5 @@
 import {
+  countCaregiverResistance,
   countTeaResistance,
   getMonthWindow,
   isIsoDate,
@@ -22,7 +23,13 @@ const LIST_SQL = `
 `;
 
 const STATS_SQL = `
-  SELECT checklist_date::text AS checklist_date, brushing_morning, brushing_afternoon, brushing_night, resistance_level
+  SELECT
+    checklist_date::text AS checklist_date,
+    brushing_morning,
+    brushing_afternoon,
+    brushing_night,
+    resistance_level,
+    caregiver_resistance_level
   FROM daily_checklists
   WHERE user_id = $1
     AND checklist_date BETWEEN $2 AND $3
@@ -112,6 +119,7 @@ export async function getChecklistStats(query, userId, month) {
     expectedBrushings,
     adherenceRate,
     resistance: countTeaResistance(result.rows),
+    caregiverResistance: countCaregiverResistance(result.rows),
     entries: result.rowCount
   };
 }

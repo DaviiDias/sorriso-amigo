@@ -112,7 +112,8 @@ const dom = {
 	completedValue: document.querySelector("#completedValue"),
 	brushingsGoalHint: document.querySelector("#brushingsGoalHint"),
 	trackedDaysValue: document.querySelector("#trackedDaysValue"),
-	resistanceHint: document.querySelector("#resistanceHint"),
+	teaResistanceHint: document.querySelector("#teaResistanceHint"),
+	caregiverResistanceHint: document.querySelector("#caregiverResistanceHint"),
 	dashboardChart: document.querySelector("#dashboardChart"),
 	dashboardChartPanel: document.querySelector(".dashboard-chart-panel"),
 	dashboardChartPanelTitle: document.querySelector(".dashboard-chart-panel h3"),
@@ -1121,12 +1122,8 @@ function computeChecklistStats(checklists, month) {
 	const monthEnd = `${month}-${String(monthLastDay).padStart(2, "0")}`;
 	const entries = getChecklistRange(checklists, monthStart, monthEnd);
 
-	const resistance = {
-		none: 0,
-		light: 0,
-		moderate: 0,
-		severe: 0
-	};
+	const resistance = emptyResistanceStats();
+	const caregiverResistance = emptyResistanceStats();
 
 	let completedBrushings = 0;
 
@@ -1134,7 +1131,8 @@ function computeChecklistStats(checklists, month) {
 		completedBrushings += Number(item.brushing_morning);
 		completedBrushings += Number(item.brushing_afternoon);
 		completedBrushings += Number(item.brushing_night);
-		resistance[item.resistance_level] += 1;
+		incrementResistanceStat(resistance, item.resistance_level);
+		incrementResistanceStat(caregiverResistance, item.caregiver_resistance_level);
 	});
 
 	const now = new Date();
@@ -1152,6 +1150,7 @@ function computeChecklistStats(checklists, month) {
 		expectedBrushings,
 		adherenceRate,
 		resistance,
+		caregiverResistance,
 		entries: entries.length
 	};
 }
@@ -2200,13 +2199,15 @@ async function loadDashboard(month) {
 		completedBrushings: 0,
 		expectedBrushings: 0,
 		entries: 0,
-		resistance: { none: 0, light: 0, moderate: 0, severe: 0 }
+		resistance: emptyResistanceStats(),
+		caregiverResistance: emptyResistanceStats()
 	};
 	const monthItems = monthChecklists?.items || [];
 	const recentItems = recentChecklists?.items || [];
 	const attempts = quizResult?.attempts || [];
 
-	const highResistance = (stats.resistance?.moderate || 0) + (stats.resistance?.severe || 0);
+	const teaHighResistance = countHighResistanceDays(stats.resistance);
+	const caregiverHighResistance = countHighResistanceDays(stats.caregiverResistance);
 
 	dom.adherenceValue.textContent = `${stats.adherenceRate}%`;
 	dom.completedValue.textContent = `${stats.completedBrushings}/${stats.expectedBrushings}`;
@@ -2219,8 +2220,12 @@ async function loadDashboard(month) {
 		dom.trackedDaysValue.textContent = String(stats.entries || 0);
 	}
 
-	if (dom.resistanceHint) {
-		dom.resistanceHint.textContent = `Resistência da pessoa com TEA (moderada/severa): ${highResistance} dia(s)`;
+	if (dom.teaResistanceHint) {
+		dom.teaResistanceHint.textContent = `Pessoa com TEA — resistência moderada/severa: ${teaHighResistance} dia(s)`;
+	}
+
+	if (dom.caregiverResistanceHint) {
+		dom.caregiverResistanceHint.textContent = `Responsável — resistência moderada/severa: ${caregiverHighResistance} dia(s)`;
 	}
 
 	dashboardCache.month = monthValue;
@@ -3926,12 +3931,8 @@ function computeDemoChecklistStats(month) {
 	const monthEnd = `${month}-${String(monthLastDay).padStart(2, "0")}`;
 	const entries = getDemoChecklistRange(monthStart, monthEnd);
 
-	const resistance = {
-		none: 0,
-		light: 0,
-		moderate: 0,
-		severe: 0
-	};
+	const resistance = emptyResistanceStats();
+	const caregiverResistance = emptyResistanceStats();
 
 	let completedBrushings = 0;
 
@@ -3939,7 +3940,8 @@ function computeDemoChecklistStats(month) {
 		completedBrushings += Number(item.brushing_morning);
 		completedBrushings += Number(item.brushing_afternoon);
 		completedBrushings += Number(item.brushing_night);
-		resistance[item.resistance_level] += 1;
+		incrementResistanceStat(resistance, item.resistance_level);
+		incrementResistanceStat(caregiverResistance, item.caregiver_resistance_level);
 	});
 
 	const now = new Date();
@@ -3958,8 +3960,23 @@ function computeDemoChecklistStats(month) {
 		expectedBrushings,
 		adherenceRate,
 		resistance,
+		caregiverResistance,
 		entries: entries.length
 	};
+}
+
+function emptyResistanceStats() {
+	return { none: 0, light: 0, moderate: 0, severe: 0 };
+}
+
+function incrementResistanceStat(stats, level) {
+	if (Object.prototype.hasOwnProperty.call(stats, level)) {
+		stats[level] += 1;
+	}
+}
+
+function countHighResistanceDays(resistance) {
+	return Number(resistance?.moderate || 0) + Number(resistance?.severe || 0);
 }
 
 function upsertDemoChecklist(date, payload) {

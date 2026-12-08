@@ -98,11 +98,19 @@ export function emptyResistanceStats() {
 }
 
 export function countTeaResistance(rows) {
+  return countResistanceByField(rows, "resistance_level");
+}
+
+export function countCaregiverResistance(rows) {
+  return countResistanceByField(rows, "caregiver_resistance_level");
+}
+
+function countResistanceByField(rows, field) {
   const resistance = emptyResistanceStats();
 
   for (const row of rows) {
-    if (Object.prototype.hasOwnProperty.call(resistance, row.resistance_level)) {
-      resistance[row.resistance_level] += 1;
+    if (Object.prototype.hasOwnProperty.call(resistance, row[field])) {
+      resistance[row[field]] += 1;
     }
   }
 
