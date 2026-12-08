@@ -1,6 +1,6 @@
 {
   "name": "sorriso-amigo-api",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "description": "API e backend web do projeto Sorriso Amigo",
   "type": "module",
   "main": "src/server.js",
