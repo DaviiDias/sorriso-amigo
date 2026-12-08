@@ -625,7 +625,7 @@ function bindEvents() {
 	});
 
 	dom.checklistDate.addEventListener("change", () => {
-		loadChecklistForDate(dom.checklistDate.value);
+		loadChecklistForDate(getCanonicalDate(dom.checklistDate));
 	});
 
 	dom.checklistForm.addEventListener("submit", onChecklistSubmit);
@@ -693,12 +693,44 @@ function bindEvents() {
 	initDashboardMonthPicker();
 }
 
+function getLocalIsoDate(date = new Date()) {
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function isValidCanonicalDate(value) {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+	const [year, month, day] = value.split("-").map(Number);
+	const date = new Date(year, month - 1, day, 12);
+	return month >= 1 && month <= 12 && day >= 1 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+function isValidCanonicalMonth(value) {
+	return /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "");
+}
+function formatDateInput(value) {
+	if (!isValidCanonicalDate(value)) return value || "";
+	const [year, month, day] = value.split("-");
+	return `${day}/${month}/${year}`;
+}
+function formatMonthInput(value) {
+	if (!isValidCanonicalMonth(value)) return value || "";
+	const [year, month] = value.split("-");
+	return `${month}/${year}`;
+}
+function getCanonicalDate(input) { return input?.dataset.isoDate || ""; }
+function getCanonicalMonth(input) { return input?.dataset.isoMonth || ""; }
+function setCanonicalDate(input, value) {
+	const canonical = isValidCanonicalDate(value) ? value : "";
+	input.dataset.isoDate = canonical;
+	input.value = canonical ? formatDateInput(canonical) : "";
+}
+function setCanonicalMonth(input, value) {
+	const canonical = isValidCanonicalMonth(value) ? value : "";
+	input.dataset.isoMonth = canonical;
+	input.value = canonical ? formatMonthInput(canonical) : "";
+}
 function applyDefaultDates() {
-	const now = new Date();
-	const today = now.toISOString().slice(0, 10);
-	const month = now.toISOString().slice(0, 7);
-	dom.checklistDate.value = today;
-	dom.monthInput.value = month;
+	const today = getLocalIsoDate();
+	setCanonicalDate(dom.checklistDate, today);
+	setCanonicalMonth(dom.monthInput, today.slice(0, 7));
 }
 
 function createCalendarPicker({ input, container, monthYear, days, prev, next, mode = "date", onSelect }) {
@@ -722,8 +754,10 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 	currentShownDate.setHours(12, 0, 0, 0);
 
 	function getSelectedDate() {
-		if (!input.value) return null;
-		const selectedValue = mode === "month" ? `${input.value}-01` : input.value;
+		if (!(mode === "month" ? getCanonicalMonth(input) : getCanonicalDate(input))) return null;
+		const canonicalValue = mode === "month" ? getCanonicalMonth(input) : getCanonicalDate(input);
+		if (!canonicalValue) return null;
+		const selectedValue = mode === "month" ? `${canonicalValue}-01` : canonicalValue;
 		const parsedDate = new Date(`${selectedValue}T12:00:00`);
 		return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
 	}
@@ -741,7 +775,7 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 		if (mode === "month") {
 			days.classList.add("month-grid");
 			days.classList.remove("days-body");
-			const selectedMonthKey = input.value;
+			const selectedMonthKey = getCanonicalMonth(input);
 			const monthButtons = [
 				"Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"
 			];
@@ -756,11 +790,11 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 					monthButton.classList.add("selected");
 				}
 				monthButton.addEventListener("click", () => {
-					input.value = value;
+					setCanonicalMonth(input, value);
 					container.classList.add("hidden");
 					renderCalendar();
 					if (typeof onSelect === "function") {
-						onSelect(input.value);
+						onSelect(getCanonicalMonth(input));
 					}
 				});
 				days.appendChild(monthButton);
@@ -788,7 +822,7 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 			dayDiv.textContent = day;
 
 			const cellDateStr = `${year}-${displayMonth}-${String(day).padStart(2, "0")}`;
-			if (mode === "date" && cellDateStr === input.value) {
+			if (mode === "date" && cellDateStr === getCanonicalDate(input)) {
 				dayDiv.classList.add("selected");
 			}
 			if (mode === "month" && selectedMonthKey === `${year}-${displayMonth}` && day === 1) {
@@ -796,11 +830,12 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 			}
 
 			dayDiv.addEventListener("click", () => {
-				input.value = mode === "month" ? `${year}-${displayMonth}` : cellDateStr;
+				if (mode === "month") setCanonicalMonth(input, `${year}-${displayMonth}`);
+				else setCanonicalDate(input, cellDateStr);
 				container.classList.add("hidden");
 				renderCalendar();
 				if (typeof onSelect === "function") {
-					onSelect(input.value);
+					onSelect(mode === "month" ? getCanonicalMonth(input) : getCanonicalDate(input));
 				}
 			});
 
@@ -814,8 +849,8 @@ function createCalendarPicker({ input, container, monthYear, days, prev, next, m
 		if (selectedDate) {
 			currentShownDate = selectedDate;
 		}
-		if (mode === "month" && !selectedDate && input.value) {
-			currentShownDate = new Date(`${input.value}-01T12:00:00`);
+		if (mode === "month" && !selectedDate && getCanonicalMonth(input)) {
+			currentShownDate = new Date(`${getCanonicalMonth(input)}-01T12:00:00`);
 		}
 		renderCalendar();
 	});
@@ -1068,7 +1103,7 @@ function setActiveSection(sectionName) {
 	}
 
 	if (sectionName === "dashboard") {
-		loadDashboard(dom.monthInput.value);
+		loadDashboard(getCanonicalMonth(dom.monthInput));
 	}
 }
 
@@ -1617,8 +1652,8 @@ async function loadRuntimeConfig() {
 async function loadAllData() {
 	await Promise.allSettled([
 		loadInstitutionLogos(),
-		loadDashboard(dom.monthInput.value),
-		loadChecklistForDate(dom.checklistDate.value),
+		loadDashboard(getCanonicalMonth(dom.monthInput)),
+		loadChecklistForDate(getCanonicalDate(dom.checklistDate)),
 		loadGuideSteps(),
 		loadQuizQuestions(),
 		loadVideos(),
@@ -2292,7 +2327,7 @@ async function loadChecklistForDate(dateValue) {
 async function onChecklistSubmit(event) {
 	event.preventDefault();
 
-	const date = dom.checklistDate.value;
+	const date = getCanonicalDate(dom.checklistDate);
 	if (!date) {
 		setStatus("Selecione uma data valida.", "error");
 		return;
@@ -2324,7 +2359,7 @@ async function onChecklistSubmit(event) {
 		});
 
 		setStatus("Checklist salvo com sucesso.", "success");
-		await loadDashboard(dom.monthInput.value);
+		await loadDashboard(getCanonicalMonth(dom.monthInput));
 	} catch (error) {
 		setStatus(error.message, "error");
 	}
@@ -3114,7 +3149,7 @@ async function submitQuizResults() {
 			dom.quizResultsFeedbackList.appendChild(li);
 		});
 
-		await loadDashboard(dom.monthInput.value);
+		await loadDashboard(getCanonicalMonth(dom.monthInput));
 	} catch (error) {
 		setStatus(error.message, "error");
 	}
