@@ -307,7 +307,7 @@ const institutionCards = [
 			},
 			{
 				headline: "Missão",
-				text: 'Além do mais, a valorização da formação do profissional de saúde com competências e habilidades generalistas e voltadas para a lógica do sistema de saúde brasileiro, conforme regem as diretrizes curriculares, embute na Odontologia Preventiva e Social um importante papel articulador dessa formação. O NEPESCO existe justamente inserido nessa abordagem inovadora de produção de conhecimento e prestação de serviço.'
+				text: 'Além do mais, a valorização da formação do profissional de saúde com competências e habilidades voltadas para a lógica do sistema de saúde brasileiro, conforme regem as diretrizes curriculares, embute na Odontologia Preventiva e Social um importante papel articulador dessa formação. O NEPESCO existe justamente inserido nessa abordagem inovadora de produção de conhecimento e prestação de serviço.'
 			},
 			{
 				headline: "Áreas de Atuação",
